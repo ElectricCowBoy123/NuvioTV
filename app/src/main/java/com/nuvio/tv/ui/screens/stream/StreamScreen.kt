@@ -500,6 +500,9 @@ fun StreamScreen(
                     availableAddons = uiState.availableAddons,
                     sourceChips = uiState.sourceChips,
                     selectedAddonFilter = uiState.selectedAddonFilter,
+                    allStreams = uiState.allStreams,
+                    selectedQuality = uiState.selectedQuality,
+                    onQualitySelected = { viewModel.onEvent(StreamScreenEvent.OnQualitySelected(it)) },
                     showFileSizeBadges = streamBadgeSettings.showFileSizeBadges,
                     showAddonLogo = streamBadgeSettings.showAddonLogo,
                     badgePlacement = streamBadgeSettings.badgePlacement,
@@ -810,6 +813,9 @@ private fun RightStreamSection(
     availableAddons: List<String>,
     sourceChips: List<SourceChipItem>,
     selectedAddonFilter: String?,
+    allStreams: List<Stream> = emptyList(),
+    selectedQuality: StreamQuality? = null,
+    onQualitySelected: (StreamQuality?) -> Unit = {},
     showFileSizeBadges: Boolean,
     showAddonLogo: Boolean,
     badgePlacement: StreamBadgePlacement,
@@ -997,6 +1003,15 @@ private fun RightStreamSection(
                         )
                     }
                 }
+
+                // Quality chips (Any quality / 4K / 1080p / 720p / SD), below the addon chips:
+                // Down from the addon row reaches them; OK picks one.
+                QualityFilterChips(
+                    streams = if (selectedAddonFilter == null) allStreams
+                        else allStreams.filter { it.addonName == selectedAddonFilter },
+                    selectedQuality = selectedQuality,
+                    onQualitySelected = onQualitySelected,
+                )
 
                 // Streams / loading / error / empty
                 Box(
@@ -1700,6 +1715,40 @@ internal fun PlayerChoiceDialog(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Any quality / 4K / 1080p / 720p / SD with counts; qualities with no streams are hidden. */
+@Composable
+private fun QualityFilterChips(
+    streams: List<Stream>,
+    selectedQuality: StreamQuality?,
+    onQualitySelected: (StreamQuality?) -> Unit,
+) {
+    val counts = remember(streams) { streams.groupingBy { it.qualityBucket }.eachCount() }
+    if (counts.isEmpty() && selectedQuality == null) return
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg),
+        contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.sm, vertical = NuvioTheme.spacing.xs),
+    ) {
+        item {
+            com.nuvio.tv.ui.components.SourceStatusFilterChip(
+                name = "Any quality",
+                isSelected = selectedQuality == null,
+                onClick = { onQualitySelected(null) },
+            )
+        }
+        StreamQuality.entries.forEach { quality ->
+            val count = counts[quality] ?: 0
+            if (count == 0 && quality != selectedQuality) return@forEach
+            item(key = quality.name) {
+                com.nuvio.tv.ui.components.SourceStatusFilterChip(
+                    name = "${quality.label}  $count",
+                    isSelected = quality == selectedQuality,
+                    onClick = { onQualitySelected(if (quality == selectedQuality) null else quality) },
+                )
             }
         }
     }

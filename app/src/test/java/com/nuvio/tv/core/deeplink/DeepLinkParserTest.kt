@@ -30,6 +30,18 @@ class DeepLinkParserTest {
     }
 
     @Test
+    fun parsesStremioDetailDeepLink() {
+        assertEquals(
+            AppDeepLink.Meta(type = "series", id = "tt0944947"),
+            DeepLinkParser.parse("stremio:///detail/series/tt0944947/tt0944947%3A1%3A2")
+        )
+        assertEquals(
+            AppDeepLink.Meta(type = "movie", id = "tt0111161"),
+            DeepLinkParser.parse("stremio:///detail/movie/tt0111161")
+        )
+    }
+
+    @Test
     fun parsesStremioAddonInstallDeepLink() {
         assertEquals(
             AppDeepLink.AddonInstall("https://free.nebulapro.xyz/sports/i/free/manifest.json"),

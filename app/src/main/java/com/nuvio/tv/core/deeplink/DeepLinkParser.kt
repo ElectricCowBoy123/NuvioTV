@@ -12,6 +12,15 @@ object DeepLinkParser {
         val scheme = parsedUrl.scheme?.lowercase().orEmpty()
         if (scheme == "stremio") {
             val host = parsedUrl.host?.lowercase().orEmpty()
+            // Stremio's own title links, stremio:///detail/{type}/{id}[/{videoId}], as
+            // used by launchers such as Glass TV: open the title like nuvio://detail.
+            if (host.isEmpty()) {
+                val segments = parsedUrl.rawPath?.split("/").orEmpty()
+                    .mapNotNull { segment -> decode(segment).trim().takeIf(String::isNotBlank) }
+                if (segments.firstOrNull()?.lowercase() == "detail") {
+                    return parseMetaFromPath(segments.drop(1))
+                }
+            }
             return if (looksLikeAddonHost(host)) {
                 customSchemeToHttpsUrl(url, scheme)?.let(AppDeepLink::AddonInstall)
             } else {

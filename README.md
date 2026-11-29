@@ -1,3 +1,15 @@
+> [!NOTE]
+> **Glass TV build** (this fork, branch `glass`). Nuvio TV with:
+> - a **quality filter** on the stream list: 4K / 1080p / 720p / SD chips under the addon chips, for every addon;
+> - `stremio:///detail/{type}/{id}` links open the title, like `nuvio://detail/...`;
+> - a read-only **Continue watching** provider (`content://com.nuvio.tv.glass/continue_watching`) for the
+>   [Glass TV](https://github.com/ElectricCowBoy123/glass-tv-launcher) home screen. Only apps signed with the
+>   same key can read it (signature permission `com.nuvio.tv.permission.READ_CONTINUE_WATCHING`).
+>
+> The APK on this fork's [releases](https://github.com/ElectricCowBoy123/NuvioTV/releases/latest) is signed
+> with Glass TV's key, so it can't update over the official Nuvio app: uninstall that first.
+> Not affiliated with NuvioMedia.
+
 <div align="center">
 
   <img src="assets/brand/app_logo_wordmark.png" alt="Nuvio" width="300" />
