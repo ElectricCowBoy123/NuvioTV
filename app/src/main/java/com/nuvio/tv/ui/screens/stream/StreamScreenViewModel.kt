@@ -23,6 +23,9 @@ import com.nuvio.tv.core.tracking.TrackingScrobbleCoordinator
 import com.nuvio.tv.core.tracking.buildTrackingMediaReference
 import com.nuvio.tv.core.util.parseRuntimeMinutes
 import com.nuvio.tv.core.streams.StreamBadgePresentation
+import com.nuvio.tv.core.streams.StreamBadgeFilterGroup
+import com.nuvio.tv.core.streams.StreamBadgeFilterGroups
+import com.nuvio.tv.core.streams.filterByAddonAndBadges
 import com.nuvio.tv.core.streams.YouTubeStreamResolver
 import com.nuvio.tv.data.local.PlayerPreference
 import com.nuvio.tv.data.local.PlayerSettings
@@ -269,12 +272,7 @@ class StreamScreenViewModel @Inject constructor(
                             )
                         }
                         val updatedAllStreams = updatedAddonStreams.flatMap { it.streams }
-                        val currentFilter = state.selectedAddonFilter
-                        val fullFiltered = groupStreamsByProvider(if (currentFilter == null) {
-                            updatedAllStreams
-                        } else {
-                            updatedAllStreams.filter { it.addonName == currentFilter }
-                        })
+                        val fullFiltered = groupStreamsByProvider(state.filterStreams(updatedAllStreams))
                         streamFilterFullList = fullFiltered
                         val pageEnd = state.filteredStreams.size
                             .coerceAtLeast(STREAM_FILTER_PAGE_SIZE.coerceAtMost(fullFiltered.size))
@@ -335,6 +333,12 @@ class StreamScreenViewModel @Inject constructor(
                 )
             }
         }
+        viewModelScope.launch {
+            streamBadgeSettings
+                .map { StreamBadgeFilterGroups.from(it.rules) }
+                .distinctUntilChanged()
+                .collect { applyBadgeFilterGroups(it) }
+        }
         loadMissingMetaDetailsIfNeeded()
         loadStreams()
     }
@@ -346,6 +350,7 @@ class StreamScreenViewModel @Inject constructor(
     fun onEvent(event: StreamScreenEvent) {
         when (event) {
             is StreamScreenEvent.OnAddonFilterSelected -> filterByAddon(event.addonName)
+            is StreamScreenEvent.OnBadgeFilterSelected -> filterByBadge(event.groupId, event.optionKey)
             is StreamScreenEvent.OnStreamSelected -> {
                 usenetSelectionStarted = true
                 cancelStreamsLoad()
@@ -719,12 +724,7 @@ class StreamScreenViewModel @Inject constructor(
                     resolvedAutoPlayTarget = true
                 }
 
-                val currentFilter = _uiState.value.selectedAddonFilter
-                val fullFiltered = groupStreamsByProvider(if (currentFilter == null) {
-                    allStreams
-                } else {
-                    allStreams.filter { it.addonName == currentFilter }
-                })
+                val fullFiltered = groupStreamsByProvider(_uiState.value.filterStreams(allStreams))
                 streamFilterFullList = fullFiltered
                 val currentPageSize = _uiState.value.filteredStreams.size
                 val isFirstLoad = currentPageSize == 0
@@ -833,12 +833,7 @@ class StreamScreenViewModel @Inject constructor(
                                 val updatedAllStreams = updatedGroups.flatMap { addonStreams ->
                                     addonStreams.streams
                                 }
-                                val currentFilter = state.selectedAddonFilter
-                                val fullFiltered = groupStreamsByProvider(if (currentFilter == null) {
-                                    updatedAllStreams
-                                } else {
-                                    updatedAllStreams.filter { it.addonName == currentFilter }
-                                })
+                                val fullFiltered = groupStreamsByProvider(state.filterStreams(updatedAllStreams))
                                 streamFilterFullList = fullFiltered
                                 val pageEnd = state.filteredStreams.size
                                     .coerceAtLeast(STREAM_FILTER_PAGE_SIZE.coerceAtMost(fullFiltered.size))
@@ -1340,7 +1335,7 @@ class StreamScreenViewModel @Inject constructor(
                 unplayable::played, availableFirst, unplayable::sibling)
             if (groups == state.addonStreams) return@updateUiStateIfChanged state
             val allStreams = groups.flatMap { it.streams }
-            val fullFiltered = state.selectedAddonFilter?.let { filter -> allStreams.filter { it.addonName == filter } } ?: allStreams
+            val fullFiltered = state.filterStreams(allStreams)
             streamFilterFullList = fullFiltered
             val pageEnd = state.filteredStreams.size.coerceAtLeast(STREAM_FILTER_PAGE_SIZE.coerceAtMost(fullFiltered.size))
                 .coerceAtMost(fullFiltered.size)
@@ -1355,11 +1350,9 @@ class StreamScreenViewModel @Inject constructor(
             if (state.selectedAddonFilter == addonName) {
                 return@updateUiStateIfChanged state
             }
-            val fullFiltered = groupStreamsByProvider(if (addonName == null) {
-                state.allStreams
-            } else {
-                state.allStreams.filter { it.addonName == addonName }
-            })
+            val fullFiltered = groupStreamsByProvider(
+                state.copy(selectedAddonFilter = addonName).filterStreams(state.allStreams)
+            )
             streamFilterFullList = fullFiltered
             val paginatedStreams = if (fullFiltered.size > STREAM_FILTER_PAGE_SIZE) {
                 fullFiltered.subList(0, STREAM_FILTER_PAGE_SIZE)
@@ -1371,6 +1364,49 @@ class StreamScreenViewModel @Inject constructor(
                 filteredStreams = paginatedStreams
             )
         }
+    }
+
+    /** Streams passing the selected addon chip and badge filter chips. */
+    private fun StreamScreenUiState.filterStreams(streams: List<Stream>): List<Stream> =
+        streams.filterByAddonAndBadges(selectedAddonFilter, badgeFilterGroups, selectedBadgeFilters)
+
+    private fun filterByBadge(groupId: String, optionKey: String?) {
+        streamFilterExpandJob?.cancel()
+        updateUiStateIfChanged { state ->
+            val selection = if (optionKey == null) {
+                state.selectedBadgeFilters - groupId
+            } else {
+                state.selectedBadgeFilters + (groupId to optionKey)
+            }
+            if (selection == state.selectedBadgeFilters) return@updateUiStateIfChanged state
+            refilter(state.copy(selectedBadgeFilters = selection))
+        }
+    }
+
+    /** Badge filter groups changed (import edited, synced or switched): rebuild the chips. */
+    private fun applyBadgeFilterGroups(groups: List<StreamBadgeFilterGroup>) {
+        updateUiStateIfChanged { state ->
+            if (state.badgeFilterGroups == groups) return@updateUiStateIfChanged state
+            val shown = groups.mapTo(hashSetOf()) { it.id }
+            refilter(
+                state.copy(
+                    badgeFilterGroups = groups,
+                    selectedBadgeFilters = state.selectedBadgeFilters.filterKeys { it in shown }
+                )
+            )
+        }
+    }
+
+    private fun refilter(state: StreamScreenUiState): StreamScreenUiState {
+        val fullFiltered = groupStreamsByProvider(state.filterStreams(state.allStreams))
+        streamFilterFullList = fullFiltered
+        return state.copy(
+            filteredStreams = if (fullFiltered.size > STREAM_FILTER_PAGE_SIZE) {
+                fullFiltered.subList(0, STREAM_FILTER_PAGE_SIZE)
+            } else {
+                fullFiltered
+            }
+        )
     }
 
     fun expandFilteredStreamsIfNeeded() {

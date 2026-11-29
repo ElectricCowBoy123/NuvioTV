@@ -120,6 +120,9 @@ import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
+import com.nuvio.tv.core.streams.STREAM_BADGE_FILTER_OTHER
+import com.nuvio.tv.core.streams.StreamBadgeFilterGroup
+import com.nuvio.tv.ui.components.SourceStatusFilterChip
 
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -500,6 +503,12 @@ fun StreamScreen(
                     availableAddons = uiState.availableAddons,
                     sourceChips = uiState.sourceChips,
                     selectedAddonFilter = uiState.selectedAddonFilter,
+                    allStreams = uiState.allStreams,
+                    badgeFilterGroups = uiState.badgeFilterGroups,
+                    selectedBadgeFilters = uiState.selectedBadgeFilters,
+                    onBadgeFilterSelected = { groupId, optionKey ->
+                        viewModel.onEvent(StreamScreenEvent.OnBadgeFilterSelected(groupId, optionKey))
+                    },
                     showFileSizeBadges = streamBadgeSettings.showFileSizeBadges,
                     showAddonLogo = streamBadgeSettings.showAddonLogo,
                     badgePlacement = streamBadgeSettings.badgePlacement,
@@ -810,6 +819,10 @@ private fun RightStreamSection(
     availableAddons: List<String>,
     sourceChips: List<SourceChipItem>,
     selectedAddonFilter: String?,
+    allStreams: List<Stream> = emptyList(),
+    badgeFilterGroups: List<StreamBadgeFilterGroup> = emptyList(),
+    selectedBadgeFilters: Map<String, String> = emptyMap(),
+    onBadgeFilterSelected: (groupId: String, optionKey: String?) -> Unit = { _, _ -> },
     showFileSizeBadges: Boolean,
     showAddonLogo: Boolean,
     badgePlacement: StreamBadgePlacement,
@@ -994,6 +1007,22 @@ private fun RightStreamSection(
                             externalOrderedNames = orderedAddonNames,
                             chipListState = chipListState,
                             debugTag = "StreamScreen"
+                        )
+                    }
+                }
+
+                // Badge groups with "showAsFilter": one chip row each, below the addon chips.
+                if (badgeFilterGroups.isNotEmpty() && sharedStream == null) {
+                    val addonStreams = remember(allStreams, selectedAddonFilter) {
+                        if (selectedAddonFilter == null) allStreams
+                        else allStreams.filter { it.addonName == selectedAddonFilter }
+                    }
+                    badgeFilterGroups.forEach { group ->
+                        BadgeFilterChips(
+                            group = group,
+                            streams = addonStreams,
+                            selectedKey = selectedBadgeFilters[group.id],
+                            onSelected = { onBadgeFilterSelected(group.id, it) }
                         )
                     }
                 }
@@ -1700,6 +1729,62 @@ internal fun PlayerChoiceDialog(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * One badge group's filter chips: All, each filter of the group that some stream matches
+ * (with its count), and Other for streams that match none of them.
+ */
+@Composable
+private fun BadgeFilterChips(
+    group: StreamBadgeFilterGroup,
+    streams: List<Stream>,
+    selectedKey: String?,
+    onSelected: (String?) -> Unit
+) {
+    val counts = remember(group, streams) { group.counts(streams) }
+    val shown = group.options.filter { (counts[it.key] ?: 0) > 0 || it.key == selectedKey }
+    val otherCount = counts[STREAM_BADGE_FILTER_OTHER] ?: 0
+    // Nothing to tell apart: every stream is "Other" and nothing is picked.
+    if (shown.isEmpty() && selectedKey == null) return
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg),
+        contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.sm, vertical = NuvioTheme.spacing.xs),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        item(key = "label") {
+            Text(
+                text = group.name,
+                style = MaterialTheme.typography.labelLarge,
+                color = NuvioTheme.colors.TextSecondary
+            )
+        }
+        item(key = "all") {
+            SourceStatusFilterChip(
+                name = stringResource(R.string.stream_filter_all),
+                isSelected = selectedKey == null,
+                onClick = { onSelected(null) }
+            )
+        }
+        items(shown, key = { it.key }) { option ->
+            SourceStatusFilterChip(
+                name = "${option.name}  ${counts[option.key] ?: 0}",
+                isSelected = option.key == selectedKey,
+                onClick = { onSelected(if (option.key == selectedKey) null else option.key) }
+            )
+        }
+        if (otherCount > 0 || selectedKey == STREAM_BADGE_FILTER_OTHER) {
+            item(key = "other") {
+                SourceStatusFilterChip(
+                    name = "${stringResource(R.string.stream_filter_other)}  $otherCount",
+                    isSelected = selectedKey == STREAM_BADGE_FILTER_OTHER,
+                    onClick = {
+                        onSelected(if (selectedKey == STREAM_BADGE_FILTER_OTHER) null else STREAM_BADGE_FILTER_OTHER)
+                    }
+                )
             }
         }
     }

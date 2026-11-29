@@ -131,7 +131,9 @@ data class StreamBadgeGroup(
     val id: String = "",
     val name: String = "",
     val color: String = "",
-    val isExpanded: Boolean = true
+    val isExpanded: Boolean = true,
+    /** Also show this group's filters as filter chips on the stream list. */
+    val showAsFilter: Boolean = false
 )
 
 sealed interface StreamBadgeImportResult {
@@ -185,7 +187,8 @@ internal object StreamBadgeRulesParser {
                 id = group.id.orEmpty(),
                 name = group.name.orEmpty(),
                 color = group.color.orEmpty(),
-                isExpanded = group.isExpanded ?: true
+                isExpanded = group.isExpanded ?: true,
+                showAsFilter = group.showAsFilter ?: false
             )
         }
 
@@ -486,5 +489,6 @@ private data class StreamBadgeGroupPayload(
     val id: String? = null,
     val name: String? = null,
     val color: String? = null,
-    val isExpanded: Boolean? = null
+    val isExpanded: Boolean? = null,
+    val showAsFilter: Boolean? = null
 )
