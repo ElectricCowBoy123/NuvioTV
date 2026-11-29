@@ -8,6 +8,10 @@
 >
 > The APK on this fork's [releases](https://github.com/ElectricCowBoy123/NuvioTV/releases/latest) is signed
 > with Glass TV's key, so it can't update over the official Nuvio app: uninstall that first.
+>
+> Building it yourself: accounts, sync, QR login, TMDB and Trakt need the client settings the official
+> CI injects (`NUVIO_SUPABASE_URL`, `NUVIO_SUPABASE_ANON_KEY`, `TMDB_API_KEY`, `TRAKT_CLIENT_ID`, ...)
+> in `local.properties`. Without them the app builds and plays, but can't sign in.
 > Not affiliated with NuvioMedia.
 
 <div align="center">
