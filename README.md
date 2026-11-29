@@ -1,13 +1,11 @@
 > [!NOTE]
-> **Glass TV build** (this fork, branch `glass`). Nuvio TV with:
+> **Personal build** (this fork, branch `glass`). Nuvio TV with:
 > - a **quality filter** on the stream list: 4K / 1080p / 720p / SD chips under the addon chips, for every addon;
-> - `stremio:///detail/{type}/{id}` links open the title, like `nuvio://detail/...`;
-> - a read-only **Continue watching** provider (`content://com.nuvio.tv.glass/continue_watching`) for the
->   [Glass TV](https://github.com/ElectricCowBoy123/glass-tv-launcher) home screen. Only apps signed with the
->   same key can read it (signature permission `com.nuvio.tv.permission.READ_CONTINUE_WATCHING`).
+> - `stremio:///detail/{type}/{id}` links open the title, like `nuvio://detail/...`.
 >
-> The APK on this fork's [releases](https://github.com/ElectricCowBoy123/NuvioTV/releases/latest) is signed
-> with Glass TV's key, so it can't update over the official Nuvio app: uninstall that first.
+> There are no releases here: use the official Nuvio. The filter is proposed upstream in a general form
+> (badge groups shown as filter chips, NuvioMedia/NuvioTV#4924), so it shouldn't need a fork for long.
+> [Glass TV](https://github.com/ElectricCowBoy123/glass-tv-launcher) works with the official Nuvio.
 >
 > Building it yourself: accounts, sync, QR login, TMDB and Trakt need the client settings the official
 > CI injects (`NUVIO_SUPABASE_URL`, `NUVIO_SUPABASE_ANON_KEY`, `TMDB_API_KEY`, `TRAKT_CLIENT_ID`, ...)
